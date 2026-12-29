@@ -1,6 +1,11 @@
 package cmd
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -336,5 +341,31 @@ func TestExtractSchemaOptions(t *testing.T) {
 				t.Errorf("extractSchemaOptions() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestDBAddBulkUTF8BOM(t *testing.T) {
+	for _, prefix := range []string{"", "\uFEFF"} {
+		path := filepath.Join(t.TempDir(), "items.json")
+		if err := os.WriteFile(path, []byte(prefix+`[{"Name":"Task"}]`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		created := 0
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method {
+			case http.MethodGet:
+				_, _ = io.WriteString(w, `{"properties":{"Name":{"type":"title"}}}`)
+			case http.MethodPost:
+				created++
+				_, _ = io.WriteString(w, `{"id":"page-1"}`)
+			}
+		}))
+		t.Setenv("NOTION_BASE_URL", server.URL)
+		t.Setenv("NOTION_TOKEN", "test-token")
+		_, _, err := executeCommand("db", "add-bulk", "31f4d69381a180629761e1f7c6dd6e7c", "--file", path)
+		server.Close()
+		if err != nil || created != 1 {
+			t.Errorf("prefix %q: created %d rows, want 1, error: %v", prefix, created, err)
+		}
 	}
 }

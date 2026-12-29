@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -608,6 +609,8 @@ Examples:
 			return fmt.Errorf("read file: %w", err)
 		}
 
+		// Windows PowerShell can prefix UTF-8 files with a byte order mark.
+		data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 		var items []map[string]string
 		if err := json.Unmarshal(data, &items); err != nil {
 			return fmt.Errorf("parse JSON: %w (expected array of {\"Key\": \"Value\"} objects)", err)
