@@ -452,10 +452,12 @@ var pageSetCmd = &cobra.Command{
 	Long: `Set one or more properties on a page using key=value syntax.
 
 The CLI will fetch the page schema to determine property types automatically.
+Use an empty value to clear a select, multi-select, or date, or reset a status.
 
 Examples:
   notion page set abc123 Status=Done
   notion page set abc123 Status=Done Priority=High
+  notion page set abc123 Priority= Tags=
   notion page set abc123 "Name=My New Title"`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -491,6 +493,16 @@ Examples:
 				return fmt.Errorf("property %q not found on page", key)
 			}
 			propType, _ := propDef["type"].(string)
+			if value == "" {
+				switch propType {
+				case "select", "status", "date":
+					properties[key] = map[string]interface{}{propType: nil}
+					continue
+				case "multi_select":
+					properties[key] = map[string]interface{}{propType: []interface{}{}}
+					continue
+				}
+			}
 			properties[key] = buildPropertyValue(propType, value)
 		}
 
